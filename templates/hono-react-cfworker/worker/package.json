@@ -10,13 +10,13 @@
     "types": "wrangler types"
   },
   "dependencies": {
-    "@hono/zod-openapi": "^0.19.10",
-    "hono": "^4.6.17",
-    "zod": "^3.24.1"
+    "@hono/zod-openapi": "^1.6.4",
+    "hono": "^4.13.23",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260701.0",
-    "typescript": "^5.5.4",
-    "wrangler": "^4.23.0"
+    "typescript": "^5.9.3",
+    "wrangler": "^4.171.0"
   }
 }

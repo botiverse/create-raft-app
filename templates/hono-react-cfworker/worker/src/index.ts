@@ -41,7 +41,7 @@ const HealthResponse = z.object({ ok: z.boolean(), service: z.string() }).openap
 const EventInput = z
   .object({
     type: z.string().min(1).max(80),
-    payload: z.record(z.unknown()).default({}),
+    payload: z.record(z.string(), z.unknown()).default({}),
     store_file: z.boolean().default(false),
   })
   .openapi("EventInput");
