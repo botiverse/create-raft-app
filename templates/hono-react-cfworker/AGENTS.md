@@ -27,6 +27,15 @@ This repo was generated from `create-raft-app` template `__TEMPLATE_NAME__`.
 - `/.well-known/raft-agent-manifest.json` describes the service with
   `raft-agent-manifest.v0`.
 - `/openapi.json` is generated from route definitions.
+- Every JSON API route (`/api/*`) is declared with `createRoute()` and
+  `app.openapi()`, so its input is validated and documented from one zod
+  schema. Validation failures return `{ error: "INVALID_REQUEST", detail }`.
+- Browser redirect targets (such as `/login/raft/callback`) still validate
+  their query with `createRoute()`, marked `hide: true` so they stay out of
+  the API document. HTML pages, the agent manifest (it has its own schema), and
+  non-JSON uploads or streams do not need OpenAPI entries.
+- Third-party scripts loaded by served pages are pinned to an exact version
+  with an `integrity` hash.
 - `/api-docs` renders the current API contract.
 - Cloudflare bindings are first-class: D1 for relational state, R2 for files,
   Queue for async events, Static Assets for the React/docs bundle.

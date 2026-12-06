@@ -28,7 +28,20 @@ type Principal = {
   principalType: "human" | "agent";
 };
 
-const app = new OpenAPIHono<{ Bindings: Bindings }>();
+// Every JSON API route is declared with createRoute(), so its request is
+// validated and documented from one definition. A failed validation returns
+// this app's own error shape instead of the raw zod issue list.
+const app = new OpenAPIHono<{ Bindings: Bindings }>({
+  defaultHook: (result, c) => {
+    if (!result.success) {
+      const detail = result.error.issues
+        .slice(0, 5)
+        .map((issue) => `${issue.path.join(".") || "body"}: ${issue.message}`)
+        .join("; ");
+      return c.json({ error: "INVALID_REQUEST", detail }, 400);
+    }
+  },
+});
 
 const ErrorResponse = z.object({ error: z.string() }).openapi("ErrorResponse");
 const PendingAuthResponse = z
@@ -267,11 +280,31 @@ app.get("/api/auth/login", (c) => {
   return c.redirect(setup.toString(), 302);
 });
 
-app.get("/login/raft/callback", async (c) => {
-  const code = c.req.query("code");
-  if (!code) return c.json({ error: "missing code" }, 400);
+// Browser redirect target, not a programmatic API: its query is validated
+// with zod like every other route, but it stays out of /openapi.json.
+const loginCallbackRoute = createRoute({
+  method: "get",
+  path: "/login/raft/callback",
+  hide: true,
+  request: {
+    query: z.object({
+      code: z.string().min(1).max(2048),
+      state: z.string().min(1).max(256).optional(),
+    }),
+  },
+  responses: {
+    200: { description: "Agent login session established." },
+    302: { description: "Browser login complete; redirect to the app." },
+    400: { description: "Invalid request or login state." },
+    409: { description: "Login code expired or already used." },
+    502: { description: "Raft could not confirm the login." },
+    501: { description: "Login with Raft is not configured." },
+  },
+});
+
+app.openapi(loginCallbackRoute, async (c) => {
+  const { code, state: callbackState } = c.req.valid("query");
   const pendingBrowserState = getCookie(c, LOGIN_PENDING_COOKIE);
-  const callbackState = c.req.query("state");
   const hadPendingBrowserLogin = Boolean(pendingBrowserState);
   deleteCookie(c, LOGIN_PENDING_COOKIE, { path: "/" });
 
@@ -459,7 +492,7 @@ app.get("/api-docs", (c) => c.html(`<!doctype html>
 <body>
   <header><a href="/">__APP_NAME__</a></header>
   <div id="app"></div>
-  <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.82.1/dist/browser/standalone.js" integrity="sha384-3llXraiLKrfG/eL4517CCzYH4wdaQ+bXhZeTcZKnEyJUu2vwIdsFBOVMa3m5lD4h" crossorigin="anonymous"></script>
   <script>
     Scalar.createApiReference("#app", {
       url: "/openapi.json",

@@ -223,3 +223,33 @@ test("any other token refusal is a 502 that carries Raft's error code", async (t
   assert.equal(sessionCookie(response), undefined);
   assert.deepEqual(calls, [`${env.RAFT_API_ORIGIN}/api/oauth/token`]);
 });
+
+test("a callback without a code is rejected by validation before any network call", async (t) => {
+  const calls = identityProvider(t);
+  const response = await app.request("https://app.example.test/login/raft/callback", {}, env);
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.equal(body.error, "INVALID_REQUEST");
+  assert.match(body.detail, /^code: /);
+  assert.equal(calls.length, 0);
+  assert.equal(sessionCookie(response), undefined);
+});
+
+test("invalid JSON API input returns the app's error shape", async () => {
+  const response = await app.request("https://app.example.test/api/events", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  }, env);
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.equal(body.error, "INVALID_REQUEST");
+  assert.match(body.detail, /^type: /);
+});
+
+test("the browser login callback stays out of the OpenAPI document", async () => {
+  const response = await app.request("https://app.example.test/openapi.json", {}, env);
+  const doc = await response.json();
+  assert.equal(doc.paths["/login/raft/callback"], undefined);
+  assert.ok(doc.paths["/api/events"]);
+});
